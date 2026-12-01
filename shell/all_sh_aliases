@@ -66,7 +66,7 @@ alias e="emacs -nw"
 alias de="emacs --daemon"
 alias dek="emacsclient -e '(kill-emacs)'"
 alias der="emacsclient -e '(kill-emacs)' && emacs --daemon"
-alias te="emacsclient -nw"
+alias te="emacsclient -nw --alternate-editor="
 alias dropboxd="unset DISPLAY && dropboxd"
 alias t="tmux attach -t default || tmux new -s default"
 # Use per-file progress for compatibility with macOS's bundled rsync.
