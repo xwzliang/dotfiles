@@ -1,5 +1,14 @@
 # Agent Guidelines
 
+## Research after three unsuccessful attempts
+
+If three attempts to solve the same specific problem have failed, search online
+for existing solutions before making another attempt. Prioritize relevant
+GitHub issues, discussions, pull requests, and commits in open-source repositories
+that may have addressed the same or a similar problem. Check that any proposed
+solution applies to the current versions and circumstances, then use the findings
+to guide the next attempt and cite the relevant sources.
+
 ## Run large pytest suites in parallel
 
 For large pytest suites, prefer `pytest -n auto` with `pytest-xdist` when the
