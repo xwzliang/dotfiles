@@ -1,2 +1,6 @@
 source ~/.all_sh_aliases
 . "$HOME/.cargo/env"
+
+
+# Added by Antigravity CLI installer
+export PATH="/Users/broliang/.local/bin:$PATH"

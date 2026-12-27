@@ -40,3 +40,7 @@ alias e="emacs"
 alias te="$HOME/.oh-my-zsh/plugins/emacs/emacsclient.sh -nw"
 # Using zsh x
 alias x="bax extract"
+
+
+# Added by Antigravity CLI installer
+set -gx PATH "/Users/broliang/.local/bin" $PATH

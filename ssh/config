@@ -40,8 +40,8 @@ Host macbookair
     HostName zouzijiandebijibendiannao.local
     User broliang
 
-Host macbook
-    HostName 192.168.5.201
+Host mbp
+    HostName mbp.local
     User broliang
 
 Host box
