@@ -70,15 +70,15 @@ has created `~/.workbuddy-ai/`, it also gets `rules/AGENTS.md` there.
 From the repository root in Windows PowerShell 5.1 or PowerShell 7, run
 
 ```powershell
-.\install.ps1 link
+.\install.ps1
 .\install.ps1 status
 ```
 
-`link` is the default. It writes UTF-8 copies under your
+Running the script without arguments writes UTF-8 copies under your
 user profile and leaves all other dotfiles alone. It requires neither
 administrator access nor Developer Mode. If local scripts are disabled, you
 can run the checked-out script with a process-scoped policy using
-`powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 link`.
+`powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1`.
 
 `status` compares installed copies with the current sources. `.\install.ps1 unlink` removes
 only copies that still match the last generated files in this checkout.
@@ -89,7 +89,7 @@ Reinstalling backs up locally modified files before replacing them.
 To install and check only global instructions, run
 
 ```bash
-./install.sh link --agents-only
+./install.sh --agents-only
 ./install.sh status --agents-only
 ```
 
@@ -105,7 +105,7 @@ backups in place after removal.
 
 ```bash
 # Create or update all symlinks, including the agent rules (default)
-./install.sh link
+./install.sh
 
 # Check all managed symlinks
 ./install.sh status

@@ -33,12 +33,12 @@ class InstallerTests(unittest.TestCase):
         self.env.pop("XDG_CONFIG_HOME", None)
 
     def check_install(self, windows):
-        def run(command):
+        def run(*command):
             if windows:
                 args = [POWERSHELL, "-NoProfile", "-File", self.repo / "install.ps1",
-                        command, "-HomeDirectory", self.home]
+                        *command, "-HomeDirectory", self.home]
             else:
-                args = ["bash", self.repo / "install.sh", command, "--agents-only"]
+                args = ["bash", self.repo / "install.sh", *command, "--agents-only"]
             return subprocess.check_output(args, env=self.env, text=True)
 
         opencode = self.home / TARGETS["opencode"]
@@ -49,7 +49,8 @@ class InstallerTests(unittest.TestCase):
         shell.write_text("untouched")
         run("status")
         self.assertFalse(workbuddy.exists())
-        run("link")
+        run()
+        self.assertEqual(run("status").count("[OK]"), len(TARGETS))
         run("link")
         self.assertEqual(run("status").count("[OK]"), len(TARGETS))
         self.assertEqual([p.read_text() for p in opencode.parent.glob("AGENTS.md.bak-*")], ["existing rules"])
@@ -84,6 +85,14 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(other.read_bytes(), workbuddy.read_bytes())
         run("unlink")
         self.assertFalse(os.path.lexists(other))
+
+    @unittest.skipIf(os.name == "nt", "Unix symlinks")
+    def test_bash_without_arguments(self):
+        shutil.copytree(ROOT / "shell", self.repo / "shell")
+        subprocess.check_output([self.repo / "install.sh"], env=self.env)
+        self.assertTrue((self.home / ".all_sh_aliases").is_file())
+        for target in TARGETS.values():
+            self.assertTrue((self.home / target).is_file())
 
     @unittest.skipIf(os.name == "nt", "Unix symlinks")
     def test_bash(self):
