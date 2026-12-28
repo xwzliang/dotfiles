@@ -44,6 +44,10 @@ Host mbp
     HostName mbp.local
     User broliang
 
+Host win
+    HostName win.local
+    User broliang
+
 Host box
     HostName 192.168.5.202
     User broliang
