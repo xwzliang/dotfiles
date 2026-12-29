@@ -9,7 +9,6 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-POWERSHELL = shutil.which("pwsh") or shutil.which("powershell.exe")
 TARGETS = {
     "codex": ".codex/AGENTS.md",
     "antigravity": ".gemini/GEMINI.md",
@@ -27,7 +26,7 @@ class InstallerTests(unittest.TestCase):
         self.home.mkdir()
         self.repo = Path(temp.name) / "test repo"
         shutil.copytree(ROOT / "agents", self.repo / "agents", ignore=shutil.ignore_patterns("generated"))
-        for script in ("install.sh", "install.ps1"):
+        for script in ("install.sh", "install.cmd"):
             shutil.copy(ROOT / script, self.repo)
         self.env = dict(os.environ, HOME=str(self.home))
         self.env.pop("XDG_CONFIG_HOME", None)
@@ -35,8 +34,9 @@ class InstallerTests(unittest.TestCase):
     def check_install(self, windows):
         def run(*command):
             if windows:
-                args = [POWERSHELL, "-NoProfile", "-File", self.repo / "install.ps1",
-                        *command, "-HomeDirectory", self.home]
+                args = [self.repo / "install.cmd", *command, "-HomeDirectory", self.home]
+                if "status" not in command:
+                    args.append("-NoElevate")
             else:
                 args = ["bash", self.repo / "install.sh", *command, "--agents-only"]
             return subprocess.check_output(args, env=self.env, text=True)
@@ -98,9 +98,51 @@ class InstallerTests(unittest.TestCase):
     def test_bash(self):
         self.check_install(windows=False)
 
-    @unittest.skipUnless(POWERSHELL, "PowerShell unavailable")
-    def test_powershell(self):
+    @unittest.skipUnless(os.name == "nt", "Windows batch installer")
+    def test_windows(self):
         self.check_install(windows=True)
+
+    @unittest.skipUnless(os.name == "nt", "Windows batch installer")
+    def test_windows_prompt(self):
+        import ctypes
+        if ctypes.windll.shell32.IsUserAnAdmin():
+            self.skipTest("Already elevated")
+
+        # Intercept only UAC in the temporary checkout. Run the actual child
+        # command in the current session, without administrator privileges.
+        installer = self.repo / "install.cmd"
+        mock = r"""
+function Start-Process($FilePath, $Verb, $ArgumentList, [switch]$Wait, [switch]$PassThru) {
+    if ($Verb -ne 'RunAs' -or !$Wait -or !$PassThru) { throw 'Unexpected launch' }
+    if ($ArgumentList -notmatch ' -NoElevate ') { throw 'Recursive elevation' }
+    Write-Host 'Requested elevation'
+    $env:XDG_CONFIG_HOME = $null
+    Microsoft.PowerShell.Management\Start-Process -FilePath $FilePath -ArgumentList $ArgumentList -NoNewWindow -Wait -PassThru
+}
+"""
+        source = installer.read_text()
+        self.assertIn("\n# PowerShell\n", source)
+        installer.write_text(source.replace("\n# PowerShell\n", "\n# PowerShell\n" + mock))
+        config = self.home / "custom config"
+        self.env["XDG_CONFIG_HOME"] = str(config)
+        target = config / "opencode/AGENTS.md"
+        for command, prompts in [([], 1), (["status"], 0), (["help"], 0), (["unlink"], 1)]:
+            output = subprocess.check_output(
+                [installer, *command, "-HomeDirectory", self.home.name],
+                cwd=self.home.parent, env=self.env, text=True,
+            )
+            self.assertEqual(output.count("Requested elevation"), prompts)
+            self.assertEqual(target.is_file(), command != ["unlink"])
+
+        # A failed child must also fail the original command.
+        self.env.pop("XDG_CONFIG_HOME")
+        (self.home / TARGETS["codex"]).mkdir()
+        failed = subprocess.run(
+            [installer, "-HomeDirectory", self.home], env=self.env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("Refusing to overwrite", failed.stderr)
+        self.assertIn("Elevated installer failed", failed.stderr)
 
 
 if __name__ == "__main__":

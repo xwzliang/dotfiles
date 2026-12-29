@@ -43,7 +43,7 @@ dotfiles/
 ├── X11/
 │   └── Xresources       -> ~/.Xresources
 ├── install.sh           # macOS and Linux dotfiles
-└── install.ps1          # Windows agent rules only
+└── install.cmd          # Windows agent rules only
 ```
 
 ## Global agent rules
@@ -67,20 +67,24 @@ has created `~/.workbuddy-ai/`, it also gets `rules/AGENTS.md` there.
 
 ### Windows
 
-From the repository root in Windows PowerShell 5.1 or PowerShell 7, run
+From the repository root in PowerShell or Command Prompt, run
 
 ```powershell
-.\install.ps1
-.\install.ps1 status
+.\install.cmd
+.\install.cmd status
 ```
 
-Running the script without arguments writes UTF-8 copies under your
-user profile and leaves all other dotfiles alone. It requires neither
-administrator access nor Developer Mode. If local scripts are disabled, you
-can run the checked-out script with a process-scoped policy using
-`powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1`.
+Approve the Windows administrator prompt to install UTF-8 copies under your
+user profile. The installer leaves other dotfiles alone. Both installation
+and removal request elevation unless the shell is already elevated or you
+pass `-NoElevate`. Use `.\install.cmd -NoElevate` for a regular user install.
 
-`status` compares installed copies with the current sources. `.\install.ps1 unlink` removes
+The installer uses the built-in Windows PowerShell to run inline commands.
+It works with the default `Restricted` script policy and leaves your
+execution policy unchanged.
+
+`status` and `help` run without an administrator prompt.
+`status` compares installed copies with the current sources. `.\install.cmd unlink` removes
 only copies that still match the last generated files in this checkout.
 Reinstalling backs up locally modified files before replacing them.
 
