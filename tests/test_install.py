@@ -26,6 +26,7 @@ class InstallerTests(unittest.TestCase):
         self.home.mkdir()
         self.repo = Path(temp.name) / "test repo"
         shutil.copytree(ROOT / "agents", self.repo / "agents", ignore=shutil.ignore_patterns("generated"))
+        shutil.copytree(ROOT / "git", self.repo / "git", ignore=shutil.ignore_patterns("generated"))
         for script in ("install.sh", "install.cmd"):
             shutil.copy(ROOT / script, self.repo)
         self.env = dict(os.environ, HOME=str(self.home))
@@ -34,7 +35,7 @@ class InstallerTests(unittest.TestCase):
     def check_install(self, windows):
         def run(*command):
             if windows:
-                args = [self.repo / "install.cmd", *command, "-HomeDirectory", self.home]
+                args = [self.repo / "install.cmd", *command, "-HomeDirectory", self.home, "-AgentsOnly"]
                 if "status" not in command:
                     args.append("-NoElevate")
             else:
@@ -87,10 +88,26 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(os.path.lexists(other))
 
     @unittest.skipIf(os.name == "nt", "Unix symlinks")
+    def test_bash_git_only(self):
+        gitconfig = self.home / ".gitconfig"
+        gitconfig.write_text("[user]\n\tname = Old User\n")
+        subprocess.check_output(["bash", self.repo / "install.sh", "status", "--git-only"], env=self.env)
+        subprocess.check_output(["bash", self.repo / "install.sh", "--git-only"], env=self.env)
+        self.assertTrue(gitconfig.is_symlink())
+        self.assertEqual(gitconfig.resolve(), (self.repo / "git/gitconfig").resolve())
+        self.assertEqual([p.read_text() for p in self.home.glob(".gitconfig.bak-*")], ["[user]\n\tname = Old User\n"])
+        status = subprocess.check_output(["bash", self.repo / "install.sh", "status", "--git-only"], env=self.env, text=True)
+        self.assertEqual(status.count("[OK]"), 1)
+        self.assertFalse((self.home / TARGETS["codex"]).exists())
+        subprocess.check_output(["bash", self.repo / "install.sh", "unlink", "--git-only"], env=self.env)
+        self.assertFalse(os.path.lexists(gitconfig))
+
+    @unittest.skipIf(os.name == "nt", "Unix symlinks")
     def test_bash_without_arguments(self):
         shutil.copytree(ROOT / "shell", self.repo / "shell")
         subprocess.check_output([self.repo / "install.sh"], env=self.env)
         self.assertTrue((self.home / ".all_sh_aliases").is_file())
+        self.assertTrue((self.home / ".gitconfig").is_symlink())
         for target in TARGETS.values():
             self.assertTrue((self.home / target).is_file())
 
@@ -101,6 +118,24 @@ class InstallerTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "Windows batch installer")
     def test_windows(self):
         self.check_install(windows=True)
+
+    @unittest.skipUnless(os.name == "nt", "Windows batch installer")
+    def test_windows_git_only(self):
+        gitconfig = self.home / ".gitconfig"
+        gitconfig.write_text("[user]\n\tname = Old User\n")
+        subprocess.check_output([self.repo / "install.cmd", "-GitOnly", "-NoElevate",
+                                 "-HomeDirectory", self.home], env=self.env)
+        self.assertFalse(gitconfig.is_symlink())
+        self.assertEqual(gitconfig.read_text(encoding="utf-8"),
+                         (self.repo / "git/gitconfig").read_text(encoding="utf-8").replace("\r\n", "\n"))
+        self.assertEqual([p.read_text() for p in self.home.glob(".gitconfig.bak-*")], ["[user]\n\tname = Old User\n"])
+        status = subprocess.check_output([self.repo / "install.cmd", "status", "-GitOnly",
+                                          "-HomeDirectory", self.home], env=self.env, text=True)
+        self.assertEqual(status.count("[OK]"), 1)
+        self.assertFalse((self.home / TARGETS["codex"]).exists())
+        subprocess.check_output([self.repo / "install.cmd", "unlink", "-GitOnly", "-NoElevate",
+                                 "-HomeDirectory", self.home], env=self.env)
+        self.assertFalse(os.path.lexists(gitconfig))
 
     @unittest.skipUnless(os.name == "nt", "Windows batch installer")
     def test_windows_prompt(self):

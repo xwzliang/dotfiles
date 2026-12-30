@@ -12,33 +12,38 @@ BLUE='\033[0;34m'
 BOLD='\033[1m'
 NC='\033[0m'
 
-if [[ $# -eq 1 && "$1" == --agents-only ]]; then
-    set -- link --agents-only
+if [[ $# -eq 1 && ( "$1" == --agents-only || "$1" == --git-only ) ]]; then
+    set -- link "$1"
 fi
-if [[ $# -gt 2 || ($# -eq 2 && "$2" != --agents-only) ]]; then
-    echo "Usage: $0 [command] [--agents-only]" >&2
+if [[ $# -gt 2 || ( $# -eq 2 && "$2" != --agents-only && "$2" != --git-only ) ]]; then
+    echo "Usage: $0 [command] [--agents-only | --git-only]" >&2
     exit 1
 fi
-agents_only="${2:-}"
+mode="${2:-}"
 
 # Both installers use the same agent names and home-relative targets.
 # Resolve destinations here so link, unlink and status agree.
 AGENTS=()
 MAPPINGS=()
-while IFS=, read -r agent target || [[ -n "$target" ]]; do
-    AGENTS+=("$agent")
-    target="${target%$'\r'}"
-    dst="$HOME/$target"
-    if [[ "$agent" == opencode && "${XDG_CONFIG_HOME:-}" == /* ]]; then
-        dst="${XDG_CONFIG_HOME%/}/${target#.config/}"
-    fi
-    MAPPINGS+=("agents/generated/$agent.md:$dst")
-    if [[ "$agent" == workbuddy && -d "$HOME/.workbuddy-ai" ]]; then
-        MAPPINGS+=("agents/generated/$agent.md:$HOME/.workbuddy-ai/${target#.workbuddy/}")
-    fi
-done < "$DOTFILES_DIR/agents/targets.csv"
+if [[ "$mode" != --git-only ]]; then
+    while IFS=, read -r agent target || [[ -n "$target" ]]; do
+        AGENTS+=("$agent")
+        target="${target%$'\r'}"
+        dst="$HOME/$target"
+        if [[ "$agent" == opencode && "${XDG_CONFIG_HOME:-}" == /* ]]; then
+            dst="${XDG_CONFIG_HOME%/}/${target#.config/}"
+        fi
+        MAPPINGS+=("agents/generated/$agent.md:$dst")
+        if [[ "$agent" == workbuddy && -d "$HOME/.workbuddy-ai" ]]; then
+            MAPPINGS+=("agents/generated/$agent.md:$HOME/.workbuddy-ai/${target#.workbuddy/}")
+        fi
+    done < "$DOTFILES_DIR/agents/targets.csv"
+fi
 
 DOTFILES=(
+    # Git
+    "git/gitconfig:.gitconfig"
+
     # Shell
     "shell/all_sh_aliases:.all_sh_aliases"
     "shell/all_sh_env:.all_sh_env"
@@ -68,7 +73,9 @@ DOTFILES=(
     "config/zathura/zathurarc:.config/zathura/zathurarc"
 )
 
-if [[ -z "$agents_only" ]]; then
+if [[ "$mode" == --git-only ]]; then
+    MAPPINGS+=("git/gitconfig:$HOME/.gitconfig")
+elif [[ -z "$mode" ]]; then
     for mapping in "${DOTFILES[@]}"; do
         MAPPINGS+=("${mapping%%:*}:$HOME/${mapping#*:}")
     done
@@ -164,13 +171,15 @@ check_status() {
 }
 
 link_all() {
-    render_agent_instructions
+    if [[ "$mode" != --git-only ]]; then
+        render_agent_instructions
+    fi
     echo "Linking dotfiles..."
     for mapping in "${MAPPINGS[@]}"; do
         link_file "$DOTFILES_DIR/${mapping%%:*}" "${mapping#*:}"
     done
 
-    if [[ -n "$agents_only" ]]; then
+    if [[ -n "$mode" ]]; then
         return
     fi
 
@@ -208,8 +217,9 @@ case "${1:-link}" in
         check_status
         ;;
     help|--help|-h)
-        echo "Usage: $0 [command] [--agents-only]"
+        echo "Usage: $0 [command] [--agents-only | --git-only]"
         echo "  --agents-only  Limit link, status or unlink to global agent rules"
+        echo "  --git-only     Limit link, status or unlink to ~/.gitconfig"
         echo ""
         echo "Commands:"
         echo "  link      (default) Create/update all symlinks in \$HOME"

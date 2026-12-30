@@ -20,6 +20,8 @@ dotfiles/
 │   ├── mpv/             # mpv video player configuration
 │   ├── qutebrowser/     # qutebrowser config & user stylesheets
 │   └── zathura/         # zathura PDF viewer configuration
+├── git/
+│   └── gitconfig        -> ~/.gitconfig
 ├── shell/               # Maps to ~/.<filename>
 │   ├── all_sh_aliases   -> ~/.all_sh_aliases
 │   ├── all_sh_env       -> ~/.all_sh_env
@@ -43,8 +45,23 @@ dotfiles/
 ├── X11/
 │   └── Xresources       -> ~/.Xresources
 ├── install.sh           # macOS and Linux dotfiles
-└── install.cmd          # Windows agent rules only
+└── install.cmd          # Windows agent rules and ~/.gitconfig
 ```
+
+## Git config
+
+`git/gitconfig` holds the shared global Git configuration (`[user]` name and
+email, editor, aliases including `lg`, `color.status`, `merge.conflictStyle`,
+and `github.user`). It ends with `[include] path = ~/.gitconfig.local` for
+machine-specific or OS-specific overrides such as credential helpers, proxies,
+signing keys, or `core.autocrlf`.
+
+- **macOS and Linux:** `./install.sh` symlinks `~/.gitconfig -> git/gitconfig`.
+  Use `./install.sh --git-only`, `./install.sh status --git-only`, or
+  `./install.sh unlink --git-only` to manage only `~/.gitconfig`.
+- **Windows:** `.\install.cmd` writes a UTF-8 LF copy to `%USERPROFILE%\.gitconfig`
+  (no Developer Mode required). Use `-GitOnly` to manage only `.gitconfig`, or
+  `-AgentsOnly` to manage only global agent rules.
 
 ## Global agent rules
 
@@ -74,10 +91,12 @@ From the repository root in PowerShell or Command Prompt, run
 .\install.cmd status
 ```
 
-Approve the Windows administrator prompt to install UTF-8 copies under your
-user profile. The installer leaves other dotfiles alone. Both installation
-and removal request elevation unless the shell is already elevated or you
-pass `-NoElevate`. Use `.\install.cmd -NoElevate` for a regular user install.
+Approve the Windows administrator prompt to install UTF-8 copies of the global
+agent rules and `.gitconfig` under your user profile. The installer leaves other
+dotfiles alone. Pass `-AgentsOnly` or `-GitOnly` to limit it to one group. Both
+installation and removal request elevation unless the shell is already elevated
+or you pass `-NoElevate`. Use `.\install.cmd -NoElevate` for a regular user
+install.
 
 The installer uses the built-in Windows PowerShell to run inline commands.
 It works with the default `Restricted` script policy and leaves your
